@@ -1,0 +1,59 @@
+﻿@page "/catalogo/{id:int}"
+@inject JugueteriaMila.APP.Services.JuguetesService JuguetesService
+
+@using JugueteriaMila.APP.Models
+@code {
+    [Parameter] public int id { get; set; }
+    private Juguete? item;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            cargando = true;
+            item = await JuguetesService.Get(id);
+            if (item is null) error = "Producto no encontrado.";
+        }
+        catch (Exception ex)
+        {
+            error = $"No se pudo cargar el producto: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}
+
+@if (cargando)
+{
+    <div class="alert alert-info mt-3">Cargando...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">@error</div>
+    <a class="btn btn-secondary" href="/catalogo">Volver al catálogo</a>
+}
+else
+{
+    <div class="card mt-3 shadow-sm">
+        <div class="row g-0">
+            <div class="col-md-5">
+                <img src="@(!string.IsNullOrWhiteSpace(item!.Imagen) ? item!.Imagen : "images/juguetes/default.png")"
+                     class="img-fluid rounded-start" alt="@item!.Nombre" />
+            </div>
+            <div class="col-md-7">
+                <div class="card-body">
+                    <h3 class="card-title">@item!.Nombre</h3>
+                    <span class="badge bg-secondary">@item!.Categoria</span>
+                    <p class="mt-3">@item!.Descripcion</p>
+                    <p><strong>Precio:</strong> $ @item!.Precio</p>
+                    <p><strong>Stock:</strong> @item!.Stock unidades</p>
+                    <a class="btn btn-outline-secondary" href="/catalogo"><i class="bi bi-arrow-left"></i> Volver</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,138 @@
+﻿@page "/usuarios"
+@using JugueteriaMila.APP.Models
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.UsuariosService Service
+
+<PageTitle>Usuarios</PageTitle>
+
+@if (!EsAdmin)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido (solo Administrador).</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mt-4">
+        <h3><i class="bi bi-people"></i> Usuarios</h3>
+        <a class="btn btn-success" href="/usuarios/create"><i class="bi bi-plus-circle"></i> Nuevo</a>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="alert alert-info mt-3">Cargando...</div>
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger mt-3">@error</div>
+    }
+    else
+    {
+        <div class="card mt-3 shadow-sm">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th style="width:52px;"></th>
+                                <th>Nombre</th>
+                                <th>Email</th>
+                                <th>Rol</th>
+                                <th style="width:220px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in data)
+                            {
+                                <tr>
+                                    <td>@u.Id</td>
+                                    <td><img src="@(!string.IsNullOrWhiteSpace(u.Imagen) ? u.Imagen : "images/usuarios/user.png")" width="36" class="rounded-circle" /></td>
+                                    <td>@u.Nombre</td>
+                                    <td>@u.Email</td>
+                                    <td><span class="badge @(u.Rol == "Administrador" ? "bg-danger" : "bg-info text-dark")">@u.Rol</span></td>
+                                    <td>
+                                        <a class="btn btn-sm btn-outline-primary me-1" href="/usuarios/details/@u.Id"><i class="bi bi-eye"></i></a>
+                                        <a class="btn btn-sm btn-outline-warning me-1" href="/usuarios/edit/@u.Id"><i class="bi bi-pencil"></i></a>
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#confirmUserDelete"
+                                                @onclick="() => AskDelete(u)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Confirmación Borrado -->
+        <div class="modal fade" id="confirmUserDelete" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i>Confirmar eliminación</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        ¿Seguro que deseas eliminar al usuario <strong>@deleteName</strong> (Id: @deleteId)?
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal" @onclick="ConfirmDelete">
+                            Eliminar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Usuario> data = new();
+    private int? deleteId;
+    private string? deleteName;
+    private bool cargando = true;
+    private string? error;
+
+    private bool EsAdmin => Auth.State.IsAuthenticated &&
+        string.Equals(Auth.State.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        try
+        {
+            cargando = true; error = null;
+            data = await Service.GetAll() ?? new();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error cargando usuarios: {ex.Message}";
+        }
+        finally { cargando = false; }
+    }
+
+    private void AskDelete(Usuario u)
+    {
+        deleteId = u.Id;
+        deleteName = u.Nombre;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (!deleteId.HasValue) return;
+        var ok = await Service.Delete(deleteId.Value);
+        deleteId = null; deleteName = null;
+        if (!ok) { error = "No se pudo eliminar."; return; }
+        await Cargar();
+        StateHasChanged();
+    }
+}

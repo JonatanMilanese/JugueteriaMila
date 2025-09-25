@@ -1,0 +1,83 @@
+﻿@page "/usuarios/create"
+@using JugueteriaMila.APP.Models
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.UsuariosService Service
+@inject NavigationManager Nav
+
+<PageTitle>Nuevo Usuario</PageTitle>
+
+@if (!EsAdmin)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido (solo Administrador).</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else
+{
+    <h3 class="mt-4"><i class="bi bi-person-plus"></i> Nuevo Usuario</h3>
+
+    <EditForm Model="@model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="model.Nombre" />
+                    <ValidationMessage For="@(() => model.Nombre)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText class="form-control" @bind-Value="model.Email" />
+                    <ValidationMessage For="@(() => model.Email)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Rol</label>
+                    <InputSelect class="form-select" @bind-Value="model.Rol">
+                        <option>General</option>
+                        <option>Administrador</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => model.Rol)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Contraseña</label>
+                    <InputText class="form-control" type="password" @bind-Value="model.Password" />
+                    <ValidationMessage For="@(() => model.Password)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Imagen (URL o ruta)</label>
+                    <InputText class="form-control" @bind-Value="model.Imagen" />
+                    <div class="form-text">Ej: /images/usuarios/user.png</div>
+                    <ValidationMessage For="@(() => model.Imagen)" />
+                </div>
+
+                <button class="btn btn-success"><i class="bi bi-check2-circle"></i> Guardar</button>
+                <a class="btn btn-secondary ms-2" href="/usuarios">Cancelar</a>
+            </div>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger mt-3">@error</div>
+    }
+}
+
+@code {
+    private Usuario model = new();
+    private string? error;
+
+    private bool EsAdmin => Auth.State.IsAuthenticated &&
+        string.Equals(Auth.State.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+
+    private async Task SaveAsync()
+    {
+        var creado = await Service.Create(model);
+        if (creado is null) { error = "No se pudo crear el usuario."; return; }
+        Nav.NavigateTo("/usuarios", true);
+    }
+}

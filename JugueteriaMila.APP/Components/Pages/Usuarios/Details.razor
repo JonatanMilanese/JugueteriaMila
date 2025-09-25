@@ -1,0 +1,71 @@
+﻿@page "/usuarios/details/{id:int}"
+@inject NavigationManager Nav
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.UsuariosService Service
+@using JugueteriaMila.APP.Models
+
+<PageTitle>Detalle Usuario</PageTitle>
+
+@if (!EsAdmin)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido (solo Administrador).</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else if (cargando)
+{
+    <div class="alert alert-info mt-3">Cargando...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">@error</div>
+    <a class="btn btn-secondary" href="/usuarios">Volver</a>
+}
+else if (model is null)
+{
+    <div class="alert alert-danger mt-3">Usuario no encontrado.</div>
+    <a class="btn btn-secondary" href="/usuarios">Volver</a>
+}
+else
+{
+    <div class="card mt-4 shadow-sm" style="max-width:560px;">
+        <div class="row g-0">
+            <div class="col-md-4 p-3 text-center">
+                <img src="@(!string.IsNullOrWhiteSpace(model.Imagen) ? model.Imagen : "images/usuarios/user.png")" class="img-fluid rounded" alt="img-usr">
+            </div>
+            <div class="col-md-8">
+                <div class="card-body">
+                    <h5 class="card-title">@model.Nombre</h5>
+                    <p class="card-text"><strong>Email:</strong> @model.Email</p>
+                    <p class="card-text"><strong>Rol:</strong> @model.Rol</p>
+                    <a class="btn btn-outline-primary me-2" href="/usuarios/edit/@model.Id"><i class="bi bi-pencil"></i> Editar</a>
+                    <a class="btn btn-secondary" href="/usuarios">Volver</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private Usuario? model;
+    private bool cargando = true;
+    private string? error;
+
+    private bool EsAdmin => Auth.State.IsAuthenticated &&
+        string.Equals(Auth.State.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            cargando = true; error = null;
+            model = await Service.Get(id);
+            if (model is null) error = "Usuario no encontrado.";
+        }
+        catch (Exception ex)
+        {
+            error = $"Error cargando: {ex.Message}";
+        }
+        finally { cargando = false; }
+    }
+}

@@ -1,0 +1,87 @@
+﻿@page "/juguetes/create"
+@using JugueteriaMila.APP.Models
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.JuguetesService Service
+@inject NavigationManager Nav
+
+<PageTitle>Nuevo Juguete</PageTitle>
+
+@if (!PuedeEditar)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido.</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else
+{
+    <h3 class="mt-4"><i class="bi bi-plus-circle"></i> Nuevo Juguete</h3>
+
+    <EditForm Model="@model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="model.Nombre" />
+                    <ValidationMessage For="@(() => model.Nombre)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Categoría</label>
+                    <InputText class="form-control" @bind-Value="model.Categoria" />
+                    <ValidationMessage For="@(() => model.Categoria)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Precio (ARS)</label>
+                    <InputNumber class="form-control" @bind-Value="model.Precio" />
+                    <ValidationMessage For="@(() => model.Precio)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Stock</label>
+                    <InputNumber class="form-control" @bind-Value="model.Stock" />
+                    <ValidationMessage For="@(() => model.Stock)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Imagen (URL o ruta)</label>
+                    <InputText class="form-control" @bind-Value="model.Imagen" />
+                    <div class="form-text">Ej: https://.../foto.jpg ó /images/juguetes/auto.png</div>
+                    <ValidationMessage For="@(() => model.Imagen)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="model.Descripcion" />
+                    <ValidationMessage For="@(() => model.Descripcion)" />
+                </div>
+
+                <button class="btn btn-success"><i class="bi bi-check2-circle"></i> Guardar</button>
+                <a class="btn btn-secondary ms-2" href="/juguetes">Cancelar</a>
+            </div>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger mt-3">@error</div>
+    }
+}
+
+@code {
+    private Juguete model = new();
+    private string? error;
+
+    private bool PuedeEditar => Auth.State.IsAuthenticated &&
+        (Auth.State.Rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase) ||
+         Auth.State.Rol.Equals("General", StringComparison.OrdinalIgnoreCase));
+
+    private async Task SaveAsync()
+    {
+        var creado = await Service.Create(model);
+        if (creado is null) { error = "No se pudo crear el registro."; return; }
+        Nav.NavigateTo("/juguetes", true);
+    }
+}

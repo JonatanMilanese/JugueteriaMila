@@ -1,0 +1,202 @@
+﻿@page "/juguetes"
+@using JugueteriaMila.APP.Models
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.JuguetesService Service
+
+<PageTitle>Juguetes</PageTitle>
+
+@if (!Auth.State.IsAuthenticated)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido. Inicia sesión.</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mt-4">
+        <h3><i class="bi bi-gift"></i> Juguetes (ABM)</h3>
+        <a class="btn btn-success @(PuedeEditar ? "" : "disabled")" href="/juguetes/create">
+            <i class="bi bi-plus-circle"></i> Nuevo
+        </a>
+    </div>
+
+    <div class="row g-3 mt-2">
+        <div class="col-md-4 col-lg-3">
+            <input class="form-control"
+                   placeholder="Buscar por nombre/descr/categoría..."
+                   value="@filtro" @oninput="OnFiltroChanged" />
+        </div>
+        <div class="col-md-3 col-lg-2">
+            <select class="form-select" value="@categoria" @onchange="OnCategoriaChanged">
+                @foreach (var c in categorias)
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="alert alert-info mt-3">Cargando...</div>
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger mt-3">@error</div>
+    }
+    else
+    {
+        <div class="card mt-3 shadow-sm">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th style="width:64px;"></th>
+                                <th>Nombre</th>
+                                <th>Categoría</th>
+                                <th>Precio</th>
+                                <th>Stock</th>
+                                <th style="width:220px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var j in dataFiltrada)
+                            {
+                                <tr>
+                                    <td>@j.Id</td>
+                                    <td><img src="@(!string.IsNullOrWhiteSpace(j.Imagen) ? j.Imagen : "images/juguetes/default.png")" width="48" class="rounded" /></td>
+                                    <td>@j.Nombre</td>
+                                    <td><span class="badge bg-secondary">@j.Categoria</span></td>
+                                    <td>$ @j.Precio</td>
+                                    <td>@j.Stock</td>
+                                    <td>
+                                        <a class="btn btn-sm btn-outline-primary me-1" href="/juguetes/details/@j.Id">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a class="btn btn-sm btn-outline-warning me-1 @(PuedeEditar ? "" : "disabled")" href="/juguetes/edit/@j.Id">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        @if (EsAdmin)
+                                        {
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#confirmToyDelete"
+                                                    @onclick="() => AskDeleteToy(j)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Confirmación Borrado -->
+        <div class="modal fade" id="confirmToyDelete" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i>Confirmar eliminación</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        ¿Seguro que deseas eliminar el juguete <strong>@toyDeleteName</strong> (Id: @toyDeleteId)?
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal" @onclick="ConfirmDeleteToy">
+                            Eliminar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Juguete> data = new();
+    private string filtro = string.Empty;
+    private string categoria = "Todas";
+    private List<string> categorias = new() { "Todas" };
+    private bool cargando = true;
+    private string? error;
+
+    private int? toyDeleteId;
+    private string? toyDeleteName;
+
+    private bool EsAdmin => string.Equals(Auth.State.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+    private bool PuedeEditar => EsAdmin || string.Equals(Auth.State.Rol, "General", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        try
+        {
+            cargando = true;
+            error = null;
+            data = await Service.GetAll() ?? new();
+            var cats = data.Where(x => !string.IsNullOrWhiteSpace(x.Categoria))
+                           .Select(x => x.Categoria!)
+                           .Distinct(StringComparer.OrdinalIgnoreCase)
+                           .OrderBy(s => s).ToList();
+            categorias = new() { "Todas" };
+            categorias.AddRange(cats);
+        }
+        catch (Exception ex)
+        {
+            error = $"Error cargando datos: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private IEnumerable<Juguete> dataFiltrada
+    {
+        get
+        {
+            IEnumerable<Juguete> q = data;
+            if (!string.IsNullOrWhiteSpace(filtro))
+            {
+                var f = filtro.Trim();
+                q = q.Where(j =>
+                    (j.Nombre?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (j.Descripcion?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (j.Categoria?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+            if (!string.Equals(categoria, "Todas", StringComparison.OrdinalIgnoreCase))
+                q = q.Where(j => string.Equals(j.Categoria, categoria, StringComparison.OrdinalIgnoreCase));
+
+            return q.OrderBy(j => j.Id);
+        }
+    }
+
+    private void OnFiltroChanged(ChangeEventArgs e) => filtro = e.Value?.ToString() ?? string.Empty;
+    private void OnCategoriaChanged(ChangeEventArgs e) => categoria = e.Value?.ToString() ?? "Todas";
+
+    private void AskDeleteToy(Juguete j)
+    {
+        toyDeleteId = j.Id;
+        toyDeleteName = j.Nombre;
+    }
+
+    private async Task ConfirmDeleteToy()
+    {
+        if (!EsAdmin || !toyDeleteId.HasValue) return;
+        var ok = await Service.Delete(toyDeleteId.Value);
+        toyDeleteId = null; toyDeleteName = null;
+        if (!ok) { error = "No se pudo eliminar."; return; }
+        await Cargar();
+        StateHasChanged();
+    }
+}

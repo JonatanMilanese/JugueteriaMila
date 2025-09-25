@@ -1,0 +1,127 @@
+﻿@page "/catalogo"
+@inject JugueteriaMila.APP.Services.JuguetesService JuguetesService
+
+@using JugueteriaMila.APP.Models
+
+<PageTitle>Catálogo</PageTitle>
+
+<h3 class="mt-3"><i class="bi bi-shop"></i> Catálogo</h3>
+
+<div class="row g-3 mt-2">
+    <div class="col-md-4 col-lg-3">
+        <input class="form-control"
+               placeholder="Buscar por nombre, descripción..."
+               value="@filtro" @oninput="OnFiltroChanged" />
+    </div>
+    <div class="col-md-3 col-lg-2">
+        <select class="form-select" value="@categoria" @onchange="OnCategoriaChanged">
+            @foreach (var c in categorias)
+            {
+                <option value="@c">@c</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <div class="alert alert-info mt-3">Cargando catálogo...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">@error</div>
+}
+else
+{
+    <div class="row g-3 mt-2">
+        @foreach (var j in dataFiltrada)
+        {
+            <div class="col-sm-6 col-md-4 col-lg-3">
+                <div class="card h-100 shadow-sm">
+                    <img src="@(!string.IsNullOrWhiteSpace(j.Imagen) ? j.Imagen : "images/juguetes/default.png")"
+                         class="card-img-top" alt="@j.Nombre" />
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title">@j.Nombre</h5>
+                        <span class="badge bg-secondary mb-2">@j.Categoria</span>
+                        <p class="card-text small flex-grow-1">@j.Descripcion</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong>$ @j.Precio</strong>
+                            <a class="btn btn-sm btn-outline-primary" href="/catalogo/@j.Id">
+                                <i class="bi bi-eye"></i> Ver
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private string filtro = string.Empty;
+    private string categoria = "Todas";
+    private List<string> categorias = new() { "Todas" };
+
+    private List<Juguete> data = new();
+    private IEnumerable<Juguete> dataFiltrada => Filtrar();
+
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            cargando = true;
+            data = await JuguetesService.GetAll() ?? new();
+            // armar combos de categorías desde los datos
+            var cats = data
+                .Where(j => !string.IsNullOrWhiteSpace(j.Categoria))
+                .Select(j => j.Categoria!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s)
+                .ToList();
+            categorias = new List<string> { "Todas" };
+            categorias.AddRange(cats);
+        }
+        catch (Exception ex)
+        {
+            error = $"No se pudo cargar el catálogo: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private IEnumerable<Juguete> Filtrar()
+    {
+        IEnumerable<Juguete> q = data;
+
+        if (!string.IsNullOrWhiteSpace(filtro))
+        {
+            var f = filtro.Trim();
+            q = q.Where(j =>
+                (j.Nombre?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (j.Descripcion?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (j.Categoria?.Contains(f, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        if (!string.IsNullOrWhiteSpace(categoria) && !string.Equals(categoria, "Todas", StringComparison.OrdinalIgnoreCase))
+        {
+            q = q.Where(j => string.Equals(j.Categoria, categoria, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return q.OrderBy(j => j.Id);
+    }
+
+    private void OnFiltroChanged(ChangeEventArgs e)
+    {
+        filtro = e.Value?.ToString() ?? string.Empty;
+    }
+
+    private void OnCategoriaChanged(ChangeEventArgs e)
+    {
+        categoria = e.Value?.ToString() ?? "Todas";
+    }
+}

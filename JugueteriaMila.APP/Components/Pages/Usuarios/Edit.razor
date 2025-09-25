@@ -1,0 +1,110 @@
+﻿@page "/usuarios/edit/{id:int}"
+@using JugueteriaMila.APP.Models
+@inject JugueteriaMila.APP.Services.AuthService Auth
+@inject JugueteriaMila.APP.Services.UsuariosService Service
+@inject NavigationManager Nav
+
+<PageTitle>Editar Usuario</PageTitle>
+
+@if (!EsAdmin)
+{
+    <div class="alert alert-warning mt-3">Acceso restringido (solo Administrador).</div>
+    <a class="btn btn-primary" href="/login">Ir a Login</a>
+}
+else if (cargando)
+{
+    <div class="alert alert-info mt-3">Cargando...</div>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">@error</div>
+    <a class="btn btn-secondary" href="/usuarios">Volver</a>
+}
+else if (model is null)
+{
+    <div class="alert alert-danger mt-3">Usuario no encontrado.</div>
+    <a class="btn btn-secondary" href="/usuarios">Volver</a>
+}
+else
+{
+    <h3 class="mt-4"><i class="bi bi-pencil"></i> Editar Usuario</h3>
+
+    <EditForm Model="@model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row">
+            <div class="col-md-6">
+
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="model.Nombre" />
+                    <ValidationMessage For="@(() => model.Nombre)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText class="form-control" @bind-Value="model.Email" />
+                    <ValidationMessage For="@(() => model.Email)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Rol</label>
+                    <InputSelect class="form-select" @bind-Value="model.Rol">
+                        <option>General</option>
+                        <option>Administrador</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => model.Rol)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Contraseña</label>
+                    <InputText class="form-control" type="password" @bind-Value="model.Password" />
+                    <ValidationMessage For="@(() => model.Password)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Imagen (URL o ruta)</label>
+                    <InputText class="form-control" @bind-Value="model.Imagen" />
+                    <ValidationMessage For="@(() => model.Imagen)" />
+                </div>
+
+                <button class="btn btn-primary"><i class="bi bi-check2-circle"></i> Guardar</button>
+                <a class="btn btn-secondary ms-2" href="/usuarios">Cancelar</a>
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int id { get; set; }
+    private Usuario? model;
+    private bool cargando = true;
+    private string? error;
+
+    private bool EsAdmin => Auth.State.IsAuthenticated &&
+        string.Equals(Auth.State.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            cargando = true; error = null;
+            model = await Service.Get(id);
+            if (model is null) error = "Usuario no encontrado.";
+        }
+        catch (Exception ex)
+        {
+            error = $"Error cargando: {ex.Message}";
+        }
+        finally { cargando = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (model is null) return;
+        var ok = await Service.Update(model);
+        if (!ok) { error = "No se pudo guardar."; return; }
+        Nav.NavigateTo("/usuarios", true);
+    }
+}

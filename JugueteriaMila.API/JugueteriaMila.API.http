@@ -1,0 +1,6 @@
+@JugueteriaMila.API_HostAddress = http://localhost:5173
+
+GET {{JugueteriaMila.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

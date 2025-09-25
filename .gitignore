@@ -1,0 +1,50 @@
+```gitignore
+# Build & VS
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.ide/
+*_i.c
+*_p.c
+*_h.h
+*.ipch
+
+# MAUI / Android
+*.apk
+*.aab
+*.ap_
+*.keystore
+*.keystore.*
+*.signing.*
+**/bin/
+**/obj/
+**/platforms/android/app/build/
+**/platforms/
+*.ds_store
+
+# Publish outputs
+**/publish/
+**/artifacts/
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+# User Secrets (no subir)
+**/secrets.json
+
+# Logs
+*.log
+logs/

@@ -1,0 +1,13 @@
+﻿<Router AppAssembly="@typeof(MauiProgram).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(Layout.MainLayout)">
+            <div class="alert alert-warning mt-3">
+                <strong>Ruta no encontrada.</strong> Volvé al <a href="/">inicio</a> o al <a href="/catalogo">catálogo</a>.
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>
